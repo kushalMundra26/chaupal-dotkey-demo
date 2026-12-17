@@ -8,7 +8,7 @@
   const REPLAY_SECONDS = 36;
   const OP = { yes: "Interested", maybe: "Unsure", no: "Not interested" };
   const STEPS = [["setup", "Set up"], ["watch", "Watch"], ["report", "Report"], ["compare", "Real customers"]];
-  let site, runs = {}, player = null;
+  let site, runs = {}, player = null, lastAt = null;
 
   const ART = {
     sunscreen: `<svg viewBox="0 0 108 138" aria-hidden="true"><circle cx="78" cy="36" r="26" fill="#f5a524" opacity=".9"/><g stroke="#f5a524" stroke-width="4" stroke-linecap="round" opacity=".55"><path d="M78 2v-0M108 36h0M55 12l-4-4M101 13l4-4M104 58l4 3"/></g><path d="M26 34h44l-4 78H30z" fill="#f7efe0"/><path d="M26 34h44l-.6 12H26.600z" fill="#e6d8bd"/><rect x="31" y="112" width="34" height="18" rx="4" fill="#e8573a"/><path d="M36 64h24M36 73h17" stroke="#b9a988" stroke-width="4" stroke-linecap="round"/><circle cx="48" cy="92" r="7" fill="#f5a524"/></svg>`,
@@ -19,34 +19,45 @@
   const niceDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
   const oneDec = (x) => (x * 100).toFixed(1) + "%";
   const keys = () => site.products.map((p) => p.key);
-  const other = (k) => keys().find((x) => x !== k);
   const checked = () => `Checked on ${keys().length} product${keys().length > 1 ? "s" : ""}. This is an early example, not proof of accuracy.`;
 
-  function chrome(key, step) {
+  const VN = { new: "New to the brand", knows: "Knows the brand" };
+  const two = () => site.villages.length > 1;
+  const view = (key, v) => ({ ...runs[key], ...runs[key].villages[v] });
+  const prod = (key) => site.products.find((p) => p.key === key);
+  const link = (key, step, v) => `#/${key}/${step}${v === "knows" ? "/knows" : ""}`;
+  const list = (a) => `<ul class="dots">${a.map((g) => `<li>${esc(g)}</li>`).join("")}</ul>`;
+  const people = (n) => `${n} resident${n === 1 ? "" : "s"}`;
+  const pick = (key, step, v, label) => two() ? `<div class="switch" role="group" aria-label="${label}">${site.villages.map((x) =>
+    `<a href="${link(key, step, x)}"${x === v ? ' aria-current="true"' : ""}>${VN[x]}</a>`).join("")}</div>` : "";
+
+  function chrome(key, step, v) {
     const r = runs[key];
     savedBar.hidden = !r;
     stepsNav.hidden = !r;
     if (!r) return;
-    savedBar.textContent = `Replay of a saved run from ${niceDate(r.run.started)}`;
-    stepsNav.innerHTML = STEPS.map(([id, label]) => `<a href="#/${key}/${id}"${id === step ? ' aria-current="step"' : ""}>${label}</a>`).join("");
+    savedBar.textContent = `Replay of a saved run from ${niceDate(r.villages[v].run.started)}`;
+    stepsNav.innerHTML = STEPS.map(([id, label]) => `<a href="${link(key, id, v)}"${id === step ? ' aria-current="step"' : ""}>${label}</a>`).join("");
   }
 
   function start() {
     chrome(null);
     document.title = "Chaupal: skincare launch test";
+    const found = (p) => two()
+      ? `<ul class="found">${site.villages.map((v) => `<li>${VN[v]}: <b>${esc(p.villages[v].verdict)}</b></li>`).join("")}</ul>`
+      : `<p class="found">Saved result: <b>${esc(p.villages.new.verdict)}</b>. The village raised <b class="num">${p.villages.new.matched} of ${p.complaints}</b> common real complaints.</p>`;
     main.innerHTML = `
       <section class="hero"><h1>Test a product launch on a village of AI shoppers, before you spend on it.</h1>
-        <p>${site.residents} invented Indian shoppers see the ad, talk to each other and decide. Then we check their objections against what real customers complained about.</p></section>
+        <p>${site.residents} invented Indian shoppers see the ad, talk to each other and decide. ${two() ? "We ran each product twice: once with the brand hidden, and once with people who know Dot & Key. " : ""}Then we check their objections against what real customers complained about.</p></section>
       <section aria-labelledby="pickh"><h2 class="h2" id="pickh">Choose a product to test</h2>
         <div class="picks">${site.products.map((p) => `<article class="pick">${ART[p.key]}<div>
-          <h3>${esc(p.full)}</h3><p class="facts">₹${p.price} for ${esc(p.size)}</p>
-          <p class="found">Saved result: <b>${esc(p.verdict)}</b>. The village raised <b class="num">${p.matched} of ${p.complaints}</b> common real complaints.</p>
+          <h3>${esc(p.full)}</h3><p class="facts">₹${p.price} for ${esc(p.size)}</p>${found(p)}
           <div class="row"><a class="btn main small" href="#/${p.key}/setup">Test this product</a><a href="#/${p.key}/report">Skip to report</a></div></div></article>`).join("")}</div>
         <p class="sped">This is sped up and uses saved results from ${esc(site.modelName)}. The full version runs new simulations locally.</p></section>
       <section class="video" id="video" hidden><h2 class="h2">Watch the 2-minute walkthrough</h2></section>
       <section class="notes" aria-label="Please note">
-        <div><h3>${checked()}</h3><p>Residents are AI-generated, not real customers. Each product was run once and the first result was kept.</p></div>
-        <div><h3>The AI may recognise these products</h3><p>Brand and product names were hidden, but the ingredients and price were not, so some answers could come from what the model already knows.</p></div>
+        <div><h3>${checked()}</h3><p>Residents are AI-generated, not real customers. Each ${two() ? "village" : "product"} was run once and the first result was kept${two() ? ", so small differences may be chance" : ""}.</p></div>
+        <div><h3>The AI may already know ${two() ? "the brand" : "these products"}</h3><p>${two() ? "One village never saw the brand or product names, but the ingredients and price were visible, so the model may have recognised them. In the other village the name was shown." : "Brand and product names were hidden, but the ingredients and price were not, so some answers could come from what the model already knows."}</p></div>
         <div><h3>An older version had a bigger test</h3><p>A previous version, using a different AI model, was tested on 70 past Indian launches. It often ranked hits above flops, but its launch verdicts were right less often than always guessing "launch". Those results do not describe this version.</p></div>
       </section>`;
     if (window.DEMO_VIDEO_URL) {
@@ -56,71 +67,104 @@
     }
   }
 
-  function setup(key) {
-    const r = runs[key], p = r.product;
+  function setup(key, v) {
+    const r = view(key, v), p = r.product;
     const chips = (a) => `<ul class="chips">${a.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-    main.innerHTML = `<div class="page-h"><h1>The launch we tested</h1><p>${esc(site.products.find((x) => x.key === key).full)}, as if it were new, with the brand and product names hidden. These are the exact inputs of the saved run. They are read-only, because changing them would need a new run.</p></div>
+    const tally = (f, order) => order.map((x) => [x, r.residents.filter((q) => q.brand[f] === x).length]).filter(([, n]) => n).map(([x, n]) => `${n} ${x}`);
+    main.innerHTML = `<div class="page-h"><h1>The launch we tested</h1><p>${v === "knows" ? `${esc(p.full)}, as if it were a new launch, shown with its name to people who know the brand.` : `${esc(p.full)}, as if it were new, with the brand and product names hidden.`} These are the exact inputs of the saved run. They are read-only, because changing them would need a new run.</p></div>
+      ${pick(key, "setup", v, "Choose a village")}
       <dl class="form">
-        <div class="field s3"><dt>Product, as residents saw it</dt><dd>${esc(p.name)}</dd></div>
+        <div class="field s3"><dt>Product, as residents saw it</dt><dd>${esc(r.shownName)}</dd></div>
         <div class="field s3"><dt>Product type</dt><dd>${esc(p.category)}</dd></div>
         <div class="field s2"><dt>Price</dt><dd>₹${p.price}</dd></div>
         <div class="field s2"><dt>Size</dt><dd>${esc(p.size)}</dd></div>
         <div class="field s2"><dt>Price per unit</dt><dd>${esc(p.unit_price.replace("Rs ", "₹"))}</dd></div>
+        ${v === "knows" ? `<div class="field"><dt>What residents know about Dot &amp; Key (our assumption)</dt><dd>${chips(tally("level", ["heard of it", "seen its ads", "used before", "prefers a competitor"]).concat(tally("view", ["positive", "neutral", "negative"]).map((x) => x + " view")))}</dd></div>` : ""}
         <div class="field"><dt>Ad message</dt><dd>${esc(p.ad_copy)}</dd></div>
         <div class="field"><dt>Claims</dt><dd>${chips(p.claims)}</dd></div>
         <div class="field"><dt>Key ingredients</dt><dd>${esc(p.ingredients)}</dd></div>
         <div class="field"><dt>Where the ad ran</dt><dd>${chips(p.channels)}</dd></div>
-        <div class="field"><dt>Audience</dt><dd>${esc(r.audience)}</dd></div>
+        <div class="field"><dt>Audience</dt><dd>${esc(r.audience)}${two() ? " The same 24 people are in both villages." : ""}</dd></div>
       </dl>
-      <div class="runbar"><a class="btn main" href="#/${key}/watch">Run simulation</a>
+      <div class="runbar"><a class="btn main" href="${link(key, "watch", v)}">Run simulation</a>
         <p>Plays the saved ${r.run.days}-day run in about ${REPLAY_SECONDS} seconds. Price, size, ingredients and claims are from the <a href="${esc(r.source.url)}" target="_blank" rel="noopener">official product page</a>, read on ${niceDate(r.source.accessed)}.</p></div>`;
   }
 
-  function report(key) {
-    const r = runs[key], R = r.report;
+  function sideBySide(key) {
+    const r = runs[key], B = r.both, T = B.text, L = B.like;
+    const pc = (x) => Math.round(x * 100) + "%";
+    const col = (v) => { const R = r.villages[v].report; return `<section class="card side"><h2>${VN[v]}</h2><p class="sv ${R.tone}">${esc(R.verdict)}</p>
+        <dl class="kv"><div><dt>Average chance of buying, per week</dt><dd class="num">${oneDec(R.weekly)}</dd></div><div><dt>Decided to buy</dt><dd class="num">${R.bought} of ${r.residents.length}</dd></div><div><dt>Noticed the product</dt><dd class="num">${R.heard} of ${r.residents.length}</dd></div></dl>
+        <h3>Top objections</h3><ol class="tops">${R.top.map((o) => `<li><span>${esc(o.title)}</span><span class="num">${o.n}</span></li>`).join("")}</ol></section>`; };
+    const themes = (a) => a.length ? `<ul class="pairs">${a.map((t) => `<li><span>${esc(t.title)}</span><span class="num">${t.new} new, ${t.knows} know it</span></li>`).join("")}</ul>` : `<p class="txt">None.</p>`;
+    return `<div class="page-h"><h1>${esc(T.headline)}</h1><p>${esc(T.overall)}</p></div>
+      <div class="cols acts"><section class="card"><h2>For new customers</h2>${list(T.newActions)}</section><section class="card"><h2>For people who know the brand</h2>${list(T.knowsActions)}</section></div>
+      <div class="cols">${site.villages.map(col).join("")}</div>
+      <section class="card gap"><h2>What the brand name changed</h2><p class="lead">${esc(T.brand)}</p>
+        <div class="wrap"><table class="sig"><thead><tr><th scope="col"></th><th scope="col">${VN.new}</th><th scope="col">${VN.knows}</th></tr></thead><tbody>
+          <tr><th scope="row">Average chance of buying, per week</th><td class="num">${oneDec(r.villages.new.report.weekly)}</td><td class="num">${oneDec(r.villages.knows.report.weekly)}</td></tr>
+          <tr><th scope="row">Did not know or trust the brand</th><td class="num">${B.trust.new} of ${r.villages.new.report.heard} who noticed it</td><td class="num">${B.trust.knows} of ${r.villages.knows.report.heard} who noticed it</td></tr>
+          <tr><th scope="row">Same ${L.n} people in both villages: stated chance of buying at first sight</th><td class="num">${pc(L.newIntent)}</td><td class="num">${pc(L.knowsIntent)}</td></tr></tbody></table></div>
+        <p class="txt">Of those ${L.n} people, ${L.up} were keener when they saw the name, ${L.down} were less keen and ${L.same} barely moved.</p></section>
+      <div class="cols gap"><section class="card"><h2>Problems in both villages</h2><p class="txt up">Likely about the product, price or message.</p>${themes(B.inBoth)}</section>
+        <section class="card"><h2>Problems only among new customers</h2><p class="txt up">Likely about awareness or trust.</p>${themes(B.onlyNew)}${B.onlyKnows.length ? `<h3 class="sp">Only among people who know the brand</h3>${themes(B.onlyKnows)}` : ""}</section></div>
+      <p class="hint gap">Each village ran once, so small differences may be chance. Who happened to see the ad also differed between the runs. The AI may already know the brand. A problem counts for a village when at least 2 residents raised it.</p>
+      <h2 class="sub" id="detail">Details for each village</h2>`;
+  }
+
+  function report(key, v) {
+    const r = view(key, v), R = r.report;
     const meter = (n) => Math.round((100 * n) / R.heard);
-    main.innerHTML = `<section class="verdict"><div><p class="lab">Verdict for the ${esc(r.product.short)}</p>
-        <h1 class="${R.tone}">${esc(R.verdict)}</h1><p>${esc(R.plain)}</p><p>${esc(R.summary)}</p></div>
+    main.innerHTML = `${two() ? sideBySide(key) + pick(key, "report", v, "Choose a village") : ""}<section class="verdict"><div><p class="lab">Verdict for the ${esc(r.product.short)}${two() ? `, ${VN[v].toLowerCase()}` : ""}</p>
+        ${two() ? `<p class="big ${R.tone}">${esc(R.verdict)}</p>` : `<h1 class="big ${R.tone}">${esc(R.verdict)}</h1>`}<p>${esc(R.plain)}</p><p>${esc(R.summary)}</p></div>
         <dl class="kv"><div><dt>Residents who noticed it</dt><dd class="num">${R.heard} of ${r.residents.length}</dd></div>
           <div><dt>Ended interested</dt><dd class="num">${R.final.yes}</dd></div><div><dt>Ended unsure</dt><dd class="num">${R.final.maybe}</dd></div>
           <div><dt>Ended not interested</dt><dd class="num">${R.final.no}</dd></div><div><dt>Decided to buy</dt><dd class="num">${R.bought}</dd></div><div><dt>Decided not to buy</dt><dd class="num">${R.refused}</dd></div></dl></section>
       <div class="cols">
         <section class="card"><h2>Top 3 objections</h2><ol class="objs">${R.top.map((o) => `<li><div class="t"><span>${esc(o.title)}</span><span class="num">${o.n} of ${R.heard} residents</span></div>
           <div class="meter"><i style="width:${meter(o.n)}%"></i></div><q>“${esc(o.example.text)}”</q> <span class="by">${esc(o.example.name)}, ${o.example.age}</span>${o.note ? `<p class="by">${esc(o.note)}</p>` : ""}</li>`).join("")}</ol></section>
-        <section class="card"><h2>Who was interested</h2><ul class="dots">${R.groups.map((g) => `<li>${esc(g)}</li>`).join("")}</ul></section>
+        <section class="card"><h2>Who was interested</h2>${list(R.groups)}</section>
         <section class="card wide"><h2>Best ad message</h2><p class="ad">${esc(R.ad)}</p><p>${esc(R.adReason)}</p></section>
         <section class="card"><h2>Claims they doubted</h2>${R.doubted.length ? `<ul class="dots">${R.doubted.map((d) => `<li><b>${esc(d.claim)}.</b> ${esc(d.why)}</li>`).join("")}</ul>` : "<p class='txt'>None stood out.</p>"}</section>
-        <section class="card"><h2>Suggested changes</h2><ul class="dots">${R.changes.map((g) => `<li>${esc(g)}</li>`).join("")}</ul></section>
+        <section class="card"><h2>Suggested changes</h2>${list(R.changes)}</section>
       </div>
-      <div class="row cta"><a class="btn main" href="#/${key}/compare">Check against real customers</a><a class="btn" href="#/${key}/watch">Replay</a></div>
-      <p class="hint">The verdict and counts are calculated by fixed rules. The wording of the groups, ad message and changes was written by the AI from the same run. Residents are AI-generated, not real customers.</p>`;
+      <div class="row cta"><a class="btn main" href="${link(key, "compare", v)}">Check against real customers</a><a class="btn" href="${link(key, "watch", v)}">Replay</a></div>
+      <p class="hint">The verdict${two() ? "s" : ""} and counts are calculated by fixed rules. The wording of the groups, ad message and changes was written by the AI from the same run. ${two() ? "The summary at the top was written by us from the saved numbers. " : ""}Residents are AI-generated, not real customers.</p>`;
   }
 
-  function compare(key) {
-    const r = runs[key], C = r.compare;
-    const src = (c) => {
-      const by = {};
-      c.reviews.forEach((v) => (by[v.url] = by[v.url] || { site: v.site, d: [] }).d.push(v.date));
-      return `<details><summary>${c.reviews.length} public review${c.reviews.length > 1 ? "s" : ""}</summary><ul>${Object.entries(by).map(([u, s]) =>
-        `<li><a href="${esc(u)}" target="_blank" rel="noopener">${s.site}</a>: ${s.d.sort().reverse().map(niceDate).join("; ")}</li>`).join("")}</ul></details>`;
-    };
-    const said = (c) => c.residents.length ? `<p class="said">In the village: ${c.residents.length} resident${c.residents.length > 1 ? "s" : ""}, such as ${esc(c.residents[0].name)}: “${esc(c.residents[0].text)}”</p>` : "<p class='said'>In the village: nobody raised this.</p>";
-    let i = 0;
-    const li = (kind, label, c) => `<li style="animation-delay:${(i++ * 0.12).toFixed(2)}s"><span class="badge ${kind}">${label}</span><div><h3>${esc(c.title)}</h3>${c.summary ? `<p>${esc(c.summary)}</p>` : ""}${said(c)}${c.reviews ? src(c) : ""}</div></li>`;
-    const S = C.signals, ks = Object.keys(S.products);
+  function compare(key, v) {
+    const r = runs[key], S = r.signals, ks = Object.keys(S.products), vs = site.villages;
+    const got = (x, t) => r.villages[x].raised[t] || [];
+    const hit = (c, x) => got(x, c.id).length >= 2;
+    const count = (x) => r.complaints.filter((c) => hit(c, x)).length;
+    const badge = (kind, text) => `<span class="badge ${kind}">${text}</span>`;
+    const mark = (e) => esc(e).replace(/\[\[(.+?)\]\]/g, "<mark>$1</mark>");
+    const said = (t, x) => { const w = got(x, t); return `<div class="said"><p class="who-l">${two() ? VN[x] : "In the village"}</p>${w.length ? `<q>“${esc(w[0].text)}”</q><p class="src">${esc(w[0].name)}, ${w[0].age}${w.length > 1 ? `, and ${people(w.length - 1).replace("resident", "other resident")}` : ". Only 1 resident, so it is not a match"}</p>` : `<p class="src">Nobody raised this.</p>`}</div>`; };
+    const stars = (n) => `<span aria-label="${n} out of 5 stars">${"★".repeat(n)}${"☆".repeat(5 - n)}</span>`;
+    const real = (c) => { const q = c.quote; return `<div class="real"><p class="who-l">A real customer</p>${q.excerpt ? `<q>“${mark(q.excerpt)}”</q>` : `<p class="noq">${esc(q.no_quote)}</p>`}
+        <p class="src">${q.site}, ${stars(q.stars)}, ${niceDate(q.date)}. <a href="${esc(q.url)}" target="_blank" rel="noopener">Open the review page</a></p><p class="src">${esc(q.find)}</p></div>`; };
+    const item = (c, i) => { const any = vs.some((x) => hit(c, x)), all = vs.every((x) => hit(c, x));
+      return `<li style="animation-delay:${(i * 0.1).toFixed(1)}s" data-id="${c.id}"><div class="ch"><h3>${esc(c.title)}</h3>${all ? badge("matched", two() ? "Matched in both" : "Matched") : any ? badge("matched", `Matched: ${VN[vs.find((x) => hit(c, x))].toLowerCase()} only`) : badge("missed", "Missed")}</div>
+        <div class="qs"><div class="sayers">${vs.map((x) => said(c.id, x)).join("")}</div>${real(c)}</div>
+        <p class="why"><b>${any ? "Why they match:" : "Why it was missed:"}</b> ${esc(c.why)}</p><p class="src">${c.quote.count} saved reviews mention this complaint.</p></li>`; };
+    const extra = (t) => `<li data-id="${t.id}"><div class="ch"><h3>${esc(t.title)}</h3>${badge("extra", esc(t.badge))}</div><div class="sayers two">${vs.map((x) => said(t.id, x)).join("")}</div>${t.note ? `<p class="src">${esc(t.note)}</p>` : ""}</li>`;
+    const order = [...r.complaints].sort((a, b) => vs.filter((x) => hit(b, x)).length - vs.filter((x) => hit(a, x)).length);
+    const o = keys().find((x) => x !== key);
     main.innerHTML = `<div class="page-h"><h1>Did the village sound like real customers?</h1></div>
-      <p class="sum">It raised ${C.matched.length} of the ${C.matched.length + C.missed.length} most repeated complaints in real reviews, and ${C.extra.length} other objection${C.extra.length === 1 ? "" : "s"} that were not on that list.</p>
-      <ul class="cmp">${C.matched.map((c) => li("matched", "Matched", c)).join("")}${C.missed.map((c) => li("missed", "Missed", c)).join("")}${C.extra.map((c) => li("extra", "Extra", c)).join("")}</ul>
-      <section class="card" style="margin-top:22px"><h2>How we checked</h2><p class="txt">We read ${C.lowStar} low-star reviews and wrote down the complaints and the matching rules before running anything, then did not change them. A match needs at least 2 residents, and only objections residents listed themselves count, not the AI-written summary. ${esc(C.sampleNote)} ${esc(C.note.replace("S4", "the sun protection complaint"))}</p>
+      <p class="sum">${two() ? `Out of ${r.complaints.length} common complaints in real reviews, the village new to the brand raised ${count("new")} and the village that knows it raised ${count("knows")}.` : `It raised ${count("new")} of the ${r.complaints.length} most repeated complaints in real reviews.`}</p>
+      <ul class="cmp">${order.map(item).join("")}</ul>
+      <h2 class="sub">Extra objections</h2><p class="txt2">Raised by at least 2 residents${two() ? " in a village" : ""}, but not on our list of common complaints.</p>
+      <ul class="cmp">${r.extras.map(extra).join("")}</ul>
+      <section class="card gap"><h2>How we checked</h2><p class="txt">We read ${r.check.lowStar} low-star reviews and wrote down the complaints and the matching rules before running anything, then did not change them. ${two() ? "Both villages use the same list and rules. " : ""}A match needs at least 2 residents, and only objections residents listed themselves count, not the AI-written summary. ${esc(r.check.sampleNote)} ${esc(r.check.note.replace("S4", "the sun protection complaint"))}</p>
+        <p class="txt">Review quotes are short, exact excerpts, checked on the review pages on ${niceDate(r.check.date)}. Spelling is the customer's own. The shops have no direct link to one review, so we say how to find each.</p>
         <p class="txt">Keep in mind: residents were told to think about price, ingredients, skin type, texture, white cast, claims and alternatives, so raising those is weaker evidence. They only saw an ad, while reviewers had used the product. Most real reviews of both products are positive.</p></section>
-      ${ks.length > 1 ? `<section class="card" style="margin-top:18px"><h2>Which product is stronger?</h2><div class="wrap"><table class="sig"><thead><tr><th scope="col">Public signals, ${niceDate(S.date)}</th>${ks.map((k) => `<th scope="col">${esc(S.products[k].short)}</th>`).join("")}</tr></thead><tbody>
+      ${ks.length > 1 ? `<section class="card gap"><h2>Which product is stronger?</h2><div class="wrap"><table class="sig"><thead><tr><th scope="col">Public signals, ${niceDate(S.date)}</th>${ks.map((k) => `<th scope="col">${esc(S.products[k].short)}</th>`).join("")}</tr></thead><tbody>
         <tr><th scope="row">Nykaa ratings</th>${ks.map((k) => `<td class="num">${S.products[k].nykaa_ratings.toLocaleString("en-IN")} (average ${S.products[k].nykaa_rating})</td>`).join("")}</tr>
         <tr><th scope="row">Purplle ratings</th>${ks.map((k) => `<td class="num">${S.products[k].purplle_ratings.toLocaleString("en-IN")} (average ${S.products[k].purplle_rating.toFixed(1)})</td>`).join("")}</tr>
-        <tr><th scope="row">Village: average chance of buying, per simulated week</th>${ks.map((k) => `<td class="num">${oneDec(S.products[k].weekly)}</td>`).join("")}</tr>
-        <tr><th scope="row">Village: decided to buy in 5 days</th>${ks.map((k) => `<td class="num">${S.products[k].bought} of ${r.residents.length}</td>`).join("")}</tr></tbody></table></div>
+        ${vs.map((x) => `<tr><th scope="row">${two() ? VN[x] : "Village"}: average chance of buying, per week</th>${ks.map((k) => `<td class="num">${oneDec(S.products[k][x].weekly)}</td>`).join("")}</tr><tr><th scope="row">${two() ? VN[x] : "Village"}: decided to buy</th>${ks.map((k) => `<td class="num">${S.products[k][x].bought} of ${r.residents.length}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
         <p class="txt">${esc(S.conclusion)}</p></section>` : ""}
-      <div class="row cta"><a class="btn main" href="#/${other(key) ? other(key) + "/setup" : key + "/watch"}">${other(key) ? `Test the ${esc(site.products.find((p) => p.key === other(key)).noun)}` : "Replay"}</a>
-        ${other(key) ? `<a class="btn" href="#/${key}/watch">Replay this one</a>` : ""}<a class="btn" href="#/">Back to start</a></div>
+      <div class="row cta"><a class="btn main" href="${o ? `#/${o}/setup` : link(key, "watch", v)}">${o ? `Test the ${esc(prod(o).noun)}` : "Replay"}</a>
+        ${o ? `<a class="btn" href="${link(key, "watch", v)}">Replay this one</a>` : ""}<a class="btn" href="#/">Back to start</a></div>
       <p class="hint">${checked()}</p>`;
   }
 
@@ -143,8 +187,8 @@
   const zone = (loc) => (loc && loc.startsWith("home_") ? "homes" : loc);
 
   class Player {
-    constructor(key) {
-      this.r = runs[key]; this.key = key; this.by = Object.fromEntries(this.r.residents.map((p) => [p.id, p]));
+    constructor(key, v) {
+      this.r = view(key, v); this.key = key; this.v = v; this.by = Object.fromEntries(this.r.residents.map((p) => [p.id, p]));
       const W = { tick: 0.8, bubble: 1.7, talk: 0.4, state: 0.2 };
       let t = 0;
       this.steps = this.r.steps.map((s) => { const d = s.t === "tick" ? W.tick : s.bubble ? W.bubble : s.t === "state" ? W.state : W.talk; const o = { s, at: t, d }; t += d; return o; });
@@ -158,8 +202,8 @@
     }
     destroy() { this.dead = true; cancelAnimationFrame(this.raf); clearTimeout(this.endTimer); removeEventListener("resize", this.onSize); }
     render() {
-      main.innerHTML = `<div class="watch"><section aria-label="Village replay">
-        <div class="clock"><h1 id="clock">Day 1</h1><a class="btn small" href="#/${this.key}/report">Skip to report</a></div>
+      main.innerHTML = `${pick(this.key, "watch", this.v, "Choose a village")}<div class="watch"><section aria-label="Village replay">
+        <div class="clock"><h1 id="clock">Day 1</h1><a class="btn small" href="${link(this.key, "report", this.v)}">Skip to report</a></div>
         <div class="bar" aria-hidden="true"><i id="bar"></i></div>
         <div class="counts" id="counts">${[["yes", "Interested"], ["maybe", "Unsure"], ["no", "Not interested"], ["none", "Not reached yet"]].map(([k, l]) => `<div class="${k}"><b class="num" data-c="${k}">0</b><span>${l}</span></div>`).join("")}</div>
         <div class="map" id="map"></div>
@@ -194,7 +238,7 @@
         $("#bar").style.width = Math.min(100, (100 * this.time) / REPLAY_SECONDS) + "%";
         if (this.time >= REPLAY_SECONDS) {
           this.ended = true; this.clearLive(); $("#pause").textContent = "Play again";
-          this.endTimer = setTimeout(() => { if (!this.dead && !dialog.open) location.hash = `#/${this.key}/report`; }, 1400);
+          this.endTimer = setTimeout(() => { if (!this.dead && !dialog.open) location.hash = link(this.key, "report", this.v); }, 1400);
         }
       }
       this.raf = requestAnimationFrame((n) => this.loop(n));
@@ -289,8 +333,8 @@
         return `<h3>Day ${s.day}</h3><p>${esc(s.text)}</p>`;
       }).join("");
       dialog.innerHTML = `<button class="x" aria-label="Close">✕</button><h2 id="personName">${esc(p.name)}, ${p.age}</h2><p class="lead">${esc(p.job)}, ${esc(p.city)}. ${m.op ? this.tag(id) : ""}</p>
-        <dl><dt>Skin</dt><dd>${esc(p.skin)}, ${esc(p.tone)} tone</dd><dt>Concern</dt><dd>${esc(p.concerns)}</dd><dt>Uses now</dt><dd>${esc(p.uses)}</dd><dt>Spends</dt><dd>about ₹${p.spend} a month, from ${esc(p.shops)}</dd><dt>Creators</dt><dd>${esc(p.creators)}</dd></dl>
-        ${seen || "<h3>So far</h3><p>Has not heard about the product yet at this point in the replay.</p>"}<p class="hint">Invented person. AI-generated reactions.</p>`;
+        <dl><dt>Skin</dt><dd>${esc(p.skin)}, ${esc(p.tone)} tone</dd><dt>Concern</dt><dd>${esc(p.concerns)}</dd><dt>Uses now</dt><dd>${esc(p.uses)}</dd><dt>Spends</dt><dd>about ₹${p.spend} a month, from ${esc(p.shops)}</dd><dt>Creators</dt><dd>${esc(p.creators)}</dd>${this.v === "knows" ? `<dt>Dot &amp; Key</dt><dd>${esc(p.brand.fact)}</dd>` : ""}</dl>
+        ${seen || "<h3>So far</h3><p>Has not heard about the product yet at this point in the replay.</p>"}<p class="hint">Invented person. AI-generated reactions.${this.v === "knows" ? " What they know about the brand is our assumption." : ""}</p>`;
       dialog.querySelector(".x").onclick = () => dialog.close();
       dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
       dialog.onclose = () => { if (this.dead) return; if (resume) this.setPlaying(true); else if (this.ended) $("#pause").textContent = "Play again"; };
@@ -302,14 +346,17 @@
   function route() {
     if (player) { player.destroy(); player = null; }
     if (dialog.open) dialog.close();
-    const [key, step] = location.hash.replace(/^#\/?/, "").split("/");
+    const [key, step, vill] = location.hash.replace(/^#\/?/, "").split("/");
+    const at = [key, step].join("/"), same = at === lastAt && step !== "watch"; lastAt = at;
     const go = () => {
       if (!runs[key]) start();
       else {
         const s = STEPS.some(([x]) => x === step) ? step : "setup";
-        chrome(key, s); document.title = `${STEPS.find(([x]) => x === s)[1]}: ${runs[key].product.short} | Chaupal`;
-        if (s === "watch") player = new Player(key); else ({ setup, report, compare })[s](key);
+        const v = site.villages.includes(vill) ? vill : "new";
+        chrome(key, s, v); document.title = `${STEPS.find(([x]) => x === s)[1]}: ${runs[key].product.short} | Chaupal`;
+        if (s === "watch") player = new Player(key, v); else ({ setup, report, compare })[s](key, v);
       }
+      if (same) { const c = $(".switch [aria-current]"); if (c) c.focus({ preventScroll: true }); return; }   // switching village keeps your place
       scrollTo({ top: 0, behavior: "instant" });
       if (location.hash) main.focus({ preventScroll: true });
     };
