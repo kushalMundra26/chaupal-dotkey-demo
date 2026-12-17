@@ -111,7 +111,7 @@
           <tr><th scope="row">Brand objections, as first counted</th><td class="num">${A.brand.total} of ${A.heard}</td><td class="num">${K.brand.total} of ${K.heard}</td></tr>
           <tr><th scope="row">Did not know it or never used it ${ADDED}</th><td class="num">${A.brand.never}</td><td class="num">${K.brand.never}</td></tr>
           <tr><th scope="row">Did not trust it ${ADDED}</th><td class="num">${A.brand.trust.length}</td><td class="num">${K.brand.trust.length}</td></tr></tbody></table></div>
-        <p class="txt">${K.brand.trust.length ? `The ${K.brand.trust.length} who did not trust Dot &amp; Key were mostly repeating views we had given them, so this is not a finding about the real brand. They said: ${K.brand.trust.map((w) => `“${esc(w.text)}” (${esc(w.name)})`).join("; ")}.` : ""} ${B.buying === "close" ? "By the rule we set before the runs, the difference in buying is too close to call." : ""}</p></details></section>
+        <p class="txt">${K.brand.trust.length ? `The ${K.brand.trust.length} who did not trust Dot &amp; Key were mostly repeating views we had given them, so this is not a finding about the real brand. They said: ${K.brand.trust.map((w) => `“${esc(w.text)}” (${esc(w.name)})`).join("; ")}.` : ""} ${B.buying === "close" ? "By the rule we set before the runs, the difference in buying is too close to call." : `By the rule we set before the runs, the chance of buying was ${B.buying === "down" ? "lower" : "higher"} when the name was shown. Only ${L.n} of the same people reacted in both villages, so this can still be chance.`}</p></details></section>
       <div class="cols acts"><section class="card"><h2>When people do not know the brand</h2><p class="by">Our suggestions</p>${list(T.newActions)}</section><section class="card"><h2>When people know the brand</h2><p class="by">Our suggestions</p>${list(T.knowsActions)}</section></div>
       <div class="cols">${vills(key).map(col).join("")}</div>
       <details class="more card gap"${small() ? "" : " open"}><summary>Problems in both villages, and in only one</summary><div class="cols in"><div><h3>In both villages</h3><p class="by">Likely about the product, price or message</p>${themes(B.inBoth)}</div>
@@ -197,7 +197,7 @@
     gym: [1, 51, 15, 18], kirana: [18, 51, 20, 18], bus_stand: [40, 51, 25, 18], market: [67, 51, 32, 18], homes: [1, 73, 98, 25] };
   const TALL = { mandir: [1.5, .8, 48, 13.4], office: [50.5, .8, 48, 13.4], chai_tapri: [1.5, 15.1, 64, 13.4], gym: [67.5, 15.1, 31, 13.4],
     dhaba: [1.5, 29.4, 31, 13.4], park: [34.5, 29.4, 64, 13.4], college: [1.5, 43.7, 31, 13.4], school: [34.5, 43.7, 31, 13.4], clinic: [67.5, 43.7, 31, 13.4],
-    bank: [1.5, 58, 31, 13.4], kirana: [34.5, 58, 31, 13.4], market: [67.5, 58, 31, 13.4], coworking: [1.5, 72.6, 48, 7.8], bus_stand: [50.5, 72.6, 48, 7.8], homes: [1.5, 80.8, 97, 18.6] };
+    bank: [1.5, 58, 31, 13.4], kirana: [34.5, 58, 31, 13.4], coworking: [67.5, 58, 31, 13.4], bus_stand: [1.5, 72.6, 31, 7.8], market: [34.5, 72.6, 64, 7.8], homes: [1.5, 80.8, 97, 18.6] };
   const initials = (n) => n.split(" ").map((w) => w[0]).join("");
   const zone = (loc) => (loc && loc.startsWith("home_") ? "homes" : loc);
 
